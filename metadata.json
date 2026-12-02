@@ -1,0 +1,6 @@
+{
+  "name": "MATLAB Expert",
+  "description": "Engineering Intelligence. Simulation Excellence. Professional MATLAB and Simulink development, mathematical modelling, control systems, power electronics, and academic research consultancy.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

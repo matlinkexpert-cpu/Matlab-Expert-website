@@ -1,0 +1,232 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'matlinkexpert@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdminEmail() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    function isNumberList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is number);
+    }
+
+    function isValidPublishedProject(data) {
+      return data.keys().hasAll([
+        'id',
+        'authorUid',
+        'status',
+        'title',
+        'category',
+        'shortSummary',
+        'overview',
+        'engineeringProblem',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'authorUid',
+        'status',
+        'title',
+        'category',
+        'shortSummary',
+        'overview',
+        'engineeringProblem',
+        'challenges',
+        'solution',
+        'engineeringDocumentation',
+        'mathematicalSummary',
+        'equations',
+        'architectureDescription',
+        'architectureBlocks',
+        'simulinkImplementation',
+        'simulationResults',
+        'technicalConclusions',
+        'performanceMetrics',
+        'toolsUsed',
+        'mediaGallery',
+        'matlabCode',
+        'matlabFilename',
+        'matlabFileUrl',
+        'slxFilename',
+        'slxFileUrl',
+        'slxTopology',
+        'waveformTitle',
+        'waveformTimeAxis',
+        'waveformChannels',
+        'isAnimatedWaveform',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      data.authorUid is string &&
+      data.authorUid.size() >= 1 &&
+      data.authorUid.size() <= 128 &&
+      data.status in ['draft', 'published'] &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+      data.category in [
+        'EV, Power Electronics & Energy Systems',
+        'Motor Drives, Control & Electrical Machines',
+        'Power Converters & Inverters',
+        'Renewable Energy & Smart Grid',
+        'Power Systems & Transmission',
+        'Control, Optimization & Advanced Methods',
+        'Thermal, Mechanical & Multi-Domain Systems',
+        'Biomedical & Industrial Applications',
+        'Industrial, Academic & Miscellaneous',
+        'Power Electronics',
+        'Electric Vehicles & BMS',
+        'Renewable Energy & Microgrids',
+        'Motor Drives & Control',
+        'AI & Intelligent Control'
+      ] &&
+      data.shortSummary is string && data.shortSummary.size() >= 5 && data.shortSummary.size() <= 500 &&
+      data.overview is string && data.overview.size() <= 4000 &&
+      data.engineeringProblem is string && data.engineeringProblem.size() <= 3000 &&
+      (!('challenges' in data) || (data.challenges is string && data.challenges.size() <= 3000)) &&
+      (!('solution' in data) || (data.solution is string && data.solution.size() <= 4000)) &&
+      (!('engineeringDocumentation' in data) || (data.engineeringDocumentation is string && data.engineeringDocumentation.size() <= 16000)) &&
+      (!('mathematicalSummary' in data) || (data.mathematicalSummary is string && data.mathematicalSummary.size() <= 3000)) &&
+      (!('equations' in data) || isMapList(data.equations, 12)) &&
+      (!('architectureDescription' in data) || (data.architectureDescription is string && data.architectureDescription.size() <= 3000)) &&
+      (!('architectureBlocks' in data) || isStringList(data.architectureBlocks, 24)) &&
+      (!('simulinkImplementation' in data) || isStringList(data.simulinkImplementation, 16)) &&
+      (!('simulationResults' in data) || isStringList(data.simulationResults, 16)) &&
+      (!('technicalConclusions' in data) || isStringList(data.technicalConclusions, 16)) &&
+      (!('performanceMetrics' in data) || isMapList(data.performanceMetrics, 12)) &&
+      (!('toolsUsed' in data) || isStringList(data.toolsUsed, 12)) &&
+      (!('mediaGallery' in data) || isMapList(data.mediaGallery, 10)) &&
+      (!('matlabCode' in data) || (data.matlabCode is string && data.matlabCode.size() <= 120000)) &&
+      (!('matlabFilename' in data) || (data.matlabFilename is string && data.matlabFilename.size() <= 120)) &&
+      (!('matlabFileUrl' in data) || (data.matlabFileUrl is string && data.matlabFileUrl.size() <= 1000)) &&
+      (!('slxFilename' in data) || (data.slxFilename is string && data.slxFilename.size() <= 120)) &&
+      (!('slxFileUrl' in data) || (data.slxFileUrl is string && data.slxFileUrl.size() <= 1000)) &&
+      (!('slxTopology' in data) || (data.slxTopology is map)) &&
+      (!('waveformTitle' in data) || (data.waveformTitle is string && data.waveformTitle.size() <= 200)) &&
+      (!('waveformTimeAxis' in data) || isNumberList(data.waveformTimeAxis, 250)) &&
+      (!('waveformChannels' in data) || isMapList(data.waveformChannels, 6)) &&
+      (!('isAnimatedWaveform' in data) || (data.isAnimatedWaveform is bool)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Connection check document required by startup validation
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Admin registry (only bootstrapped admin email can inspect or seed)
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (
+        (isVerifiedUser() && request.auth.uid == adminUid) ||
+        isBootstrappedAdminEmail()
+      );
+      allow create, update: if isValidId(adminUid) &&
+        isBootstrappedAdminEmail() &&
+        incoming().keys().hasAll(['email', 'role', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'role', 'createdAt']) &&
+        incoming().email is string && incoming().email.size() <= 160 &&
+        incoming().role == 'admin' &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(adminUid) && isBootstrappedAdminEmail();
+    }
+
+    // Published and draft engineering projects
+    match /published_projects/{projectId} {
+      allow get: if isValidId(projectId) && (
+        (resource != null && existing().status == 'published') || isAdmin()
+      );
+      // Query-enforced list rule (no get/exists calls inside allow list)
+      allow list: if resource.data.status == 'published' || isBootstrappedAdminEmail();
+
+      allow create: if isValidId(projectId) &&
+        isAdmin() &&
+        isValidPublishedProject(incoming()) &&
+        incoming().id == projectId &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(projectId) &&
+        isAdmin() &&
+        isValidPublishedProject(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'title',
+          'category',
+          'shortSummary',
+          'overview',
+          'engineeringProblem',
+          'challenges',
+          'solution',
+          'engineeringDocumentation',
+          'mathematicalSummary',
+          'equations',
+          'architectureDescription',
+          'architectureBlocks',
+          'simulinkImplementation',
+          'simulationResults',
+          'technicalConclusions',
+          'performanceMetrics',
+          'toolsUsed',
+          'mediaGallery',
+          'matlabCode',
+          'matlabFilename',
+          'matlabFileUrl',
+          'slxFilename',
+          'slxFileUrl',
+          'slxTopology',
+          'waveformTitle',
+          'waveformTimeAxis',
+          'waveformChannels',
+          'isAnimatedWaveform',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+  }
+}

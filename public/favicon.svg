@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#07111F" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" stroke="#287BFF" stroke-opacity="0.35" stroke-width="1.5" />
+  <path
+    d="M10 35C14.5 35 16.5 18 21.5 18C26.5 18 27.5 46 32.5 46C37.5 46 39 22 44 22C48.5 22 50 35 54 35"
+    stroke="url(#waveGrad)"
+    stroke-width="3.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="21.5" cy="18" r="3" fill="#21D4FD" />
+  <circle cx="32.5" cy="46" r="3" fill="#287BFF" />
+  <circle cx="44" cy="22" r="3" fill="#8B9FFF" />
+  <defs>
+    <linearGradient id="waveGrad" x1="10" y1="32" x2="54" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#21D4FD" />
+      <stop offset="0.5" stop-color="#287BFF" />
+      <stop offset="1" stop-color="#8B9FFF" />
+    </linearGradient>
+  </defs>
+</svg>
