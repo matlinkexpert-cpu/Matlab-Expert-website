@@ -93,7 +93,7 @@ export function ContactPage() {
                   <div>
                     <p className="font-semibold text-[#0B1728]">Geographic Coverage</p>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Based in {siteConfig.location}. Supporting clients across{" "}
+                      Serving clients across{" "}
                       {siteConfig.servingRegions.join(", ")}.
                     </p>
                   </div>

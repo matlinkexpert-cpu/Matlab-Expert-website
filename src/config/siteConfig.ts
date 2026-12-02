@@ -3,11 +3,10 @@ export const siteConfig = {
   tagline: "Engineering Intelligence. Simulation Excellence.",
   altTagline: "From Engineering Concepts to Intelligent Simulations.",
   email: import.meta.env.VITE_BUSINESS_EMAIL || "YOUR_BUSINESS_EMAIL",
-  whatsapp: import.meta.env.VITE_WHATSAPP_NUMBER || "YOUR_WHATSAPP_NUMBER",
+  whatsapp: "+918140265253",
   whatsappMessage:
     "Hello MATLAB Expert, I would like to discuss an engineering project.",
   website: import.meta.env.VITE_SITE_DOMAIN || "YOUR_DOMAIN",
-  location: "India",
   servingRegions: [
     "India",
     "United States",

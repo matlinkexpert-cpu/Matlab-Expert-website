@@ -26,7 +26,7 @@ const principles = [
     icon: Globe,
     title: "Global Engineering Reach",
     description:
-      "Headquartered in India and collaborating seamlessly with universities, research labs, and engineering professionals across North America, Europe, UK, Australia, and the Middle East.",
+      "Collaborating seamlessly with universities, research labs, and engineering professionals across India, North America, Europe, the UK, Australia, and the Middle East.",
   },
 ];
 

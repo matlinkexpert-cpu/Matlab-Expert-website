@@ -256,8 +256,8 @@ export function Footer() {
               <li className="flex items-start gap-2.5">
                 <Globe className="w-4 h-4 text-[#8B9FFF] mt-0.5 shrink-0" />
                 <span>
-                  Base: {siteConfig.location} · Serving USA, UK, Canada,
-                  Australia, Europe &amp; Middle East
+                  Serving India, USA, UK, Canada, Australia, Europe &amp; Middle
+                  East
                 </span>
               </li>
 
