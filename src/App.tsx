@@ -21,6 +21,7 @@ import { ConsultationPage } from "./pages/ConsultationPage";
 import { PrivacyPolicyPage } from "./pages/PrivacyPolicyPage";
 import { TermsPage } from "./pages/TermsPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { GoogleDrivePage } from "./pages/GoogleDrivePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
 function ScrollToTop() {
@@ -56,6 +57,7 @@ export default function App() {
                   <Route path="/resources/:slug" element={<ArticleDetailPage />} />
                   <Route path="/contact" element={<ContactPage />} />
                   <Route path="/consultation" element={<ConsultationPage />} />
+                  <Route path="/drive" element={<GoogleDrivePage />} />
                   <Route path="/admin" element={<AdminDashboardPage />} />
                   <Route
                     path="/privacy-policy"

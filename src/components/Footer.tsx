@@ -142,6 +142,11 @@ export function Footer() {
                   Request Consultation
                 </Link>
               </li>
+              <li>
+                <Link to="/drive" className="hover:text-white transition-colors">
+                  Google Drive Workspace
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -153,7 +158,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm">
               <li>
                 <Link
-                  to="/services/simulink-model-development"
+                  to="/services/simulink-system-modelling"
                   className="hover:text-white transition-colors"
                 >
                   Simulink Model Development
@@ -177,7 +182,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to="/services/solar-pv-microgrid-modelling"
+                  to="/services/renewable-energy-systems"
                   className="hover:text-white transition-colors"
                 >
                   Solar PV &amp; Microgrids
@@ -185,10 +190,10 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to="/services/ev-charging-v2g-systems"
+                  to="/services/electric-vehicle-powertrain-bms"
                   className="hover:text-white transition-colors"
                 >
-                  EV Charging &amp; V2G Systems
+                  EV Charging &amp; BMS Systems
                 </Link>
               </li>
               <li>

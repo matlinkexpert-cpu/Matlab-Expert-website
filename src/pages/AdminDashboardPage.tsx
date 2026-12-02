@@ -11,7 +11,6 @@ import {
 } from "firebase/firestore";
 import {
   Sparkles,
-  LogIn,
   LogOut,
   Trash2,
   Eye,
@@ -29,6 +28,7 @@ import {
   ShieldCheck,
   FileText,
   ExternalLink,
+  HardDrive,
 } from "lucide-react";
 import { SeoHead } from "../components/SeoHead";
 import { useFirebase } from "../context/FirebaseContext";
@@ -39,6 +39,13 @@ import {
   OperationType,
   uploadAssetToFirebaseStorage,
 } from "../lib/firebase";
+import {
+  DriveAuthExpiredError,
+  uploadFileToDrive,
+  type DriveFileItem,
+} from "../lib/googleDrive";
+import { GoogleDriveBrowser } from "../components/GoogleDriveBrowser";
+import { GoogleSignInButton } from "../components/GoogleSignInButton";
 import { LiveWaveformAnimator } from "../components/LiveWaveformAnimator";
 import { SimulinkDiagramViewer } from "../components/SimulinkDiagramViewer";
 import { MatlabCodeViewer } from "../components/MatlabCodeViewer";
@@ -101,7 +108,15 @@ interface PasscodeStatus {
 }
 
 export function AdminDashboardPage() {
-  const { user, authReady, isAdmin, signIn, signOut } = useFirebase();
+  const {
+    user,
+    authReady,
+    isAdmin,
+    driveAccessToken,
+    invalidateDriveToken,
+    signIn,
+    signOut,
+  } = useFirebase();
 
   // Passcode token held strictly in React state (never localStorage/sessionStorage)
   const [passcodeToken, setPasscodeToken] = useState<string | null>(null);
@@ -175,6 +190,10 @@ export function AdminDashboardPage() {
   const [enquiriesAnalytics, setEnquiriesAnalytics] =
     useState<EnquiriesAnalyticsPayload | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
+  const [drivePickerOpen, setDrivePickerOpen] = useState(false);
+  const [importingDriveFileId, setImportingDriveFileId] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -633,6 +652,195 @@ export function AdminDashboardPage() {
     e.target.value = "";
   };
 
+  const handleImportFromGoogleDrive = async ({
+    file,
+    driveItem,
+  }: {
+    file: File;
+    driveItem: DriveFileItem;
+  }) => {
+    const lower = file.name.toLowerCase();
+    setImportingDriveFileId(driveItem.id);
+    setBannerError(null);
+    setBannerSuccess(null);
+    try {
+      const folder = slugify(projectId || title) || "drafts";
+
+      if (lower.endsWith(".slx")) {
+        setBusyAction(`Parsing Drive Simulink model (${file.name})...`);
+        const headers = await getAdminAuthHeaders();
+        const slxBase64 = await fileToBase64(file);
+        const parseRes = await fetch("/api/admin/parse-artifacts", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ slxBase64, slxFilename: file.name }),
+        });
+        const parseData = await parseRes.json();
+        if (!parseRes.ok) {
+          throw new Error(parseData.error || "Failed to parse .slx file.");
+        }
+        const uploaded = await uploadWithFirebaseOrFallback(
+          file,
+          `${folder}/models`
+        );
+        setSlxFilename(file.name);
+        setSlxFileUrl(uploaded.url);
+        setSlxTopology(parseData.slxTopology);
+        setBannerSuccess(
+          `Imported "${file.name}" from Google Drive and extracted ${
+            parseData.slxTopology?.blocks?.length || 0
+          } Simulink blocks.`
+        );
+        return;
+      }
+
+      if (lower.endsWith(".m")) {
+        setBusyAction(`Importing MATLAB script (${file.name})...`);
+        const text = await file.text();
+        setMatlabFilename(file.name);
+        setMatlabCode(text.slice(0, 118000));
+        const uploaded = await uploadWithFirebaseOrFallback(
+          file,
+          `${folder}/code`
+        );
+        setMatlabFileUrl(uploaded.url);
+        setBannerSuccess(
+          `Imported MATLAB code "${file.name}" from Google Drive into studio.`
+        );
+        return;
+      }
+
+      if (
+        lower.endsWith(".csv") ||
+        lower.endsWith(".tsv") ||
+        lower.endsWith(".txt") ||
+        lower.endsWith(".json")
+      ) {
+        const text = await file.text();
+        setRawDataInput(text);
+        await parseTelemetryText(text);
+        setBannerSuccess(
+          `Imported telemetry "${file.name}" from Google Drive and generated animated waveforms.`
+        );
+        return;
+      }
+
+      if (
+        file.type.startsWith("image/") ||
+        /\.(png|jpe?g|gif|webp)$/i.test(lower)
+      ) {
+        setBusyAction(`Attaching image (${file.name}) from Google Drive...`);
+        const uploaded = await uploadWithFirebaseOrFallback(
+          file,
+          `${folder}/media`
+        );
+        setMediaGallery((prev) =>
+          [
+            ...prev,
+            {
+              url: uploaded.url,
+              caption: file.name.replace(/\.[^.]+$/, ""),
+              mediaType: uploaded.mediaType,
+              storageBackend: uploaded.storageBackend,
+            },
+          ].slice(0, 10)
+        );
+        setBannerSuccess(
+          `Imported image "${file.name}" from Google Drive to project gallery.`
+        );
+        return;
+      }
+
+      throw new Error(
+        `Unsupported file format "${file.name}". Supported Drive imports: .m, .slx, .csv/.txt/.json, and PNG/JPG/WEBP/GIF.`
+      );
+    } catch (err) {
+      setBannerError(
+        err instanceof Error ? err.message : "Google Drive import failed."
+      );
+    } finally {
+      setImportingDriveFileId(null);
+      setBusyAction(null);
+      setUploadProgress(null);
+    }
+  };
+
+  const handleSaveDocumentationToDrive = async () => {
+    setBannerError(null);
+    setBannerSuccess(null);
+    let token = driveAccessToken;
+    if (!token) {
+      try {
+        const res = await signIn();
+        token = res.accessToken;
+      } catch (err) {
+        setBannerError(
+          err instanceof Error ? err.message : "Google Drive authorization failed."
+        );
+        return;
+      }
+    }
+    if (!token) {
+      setBannerError(
+        "Google Drive token unavailable. Reconnect your Google account to save to Drive."
+      );
+      return;
+    }
+
+    const slug = slugify(projectId || title) || "matlab-expert-project";
+    const docMarkdown = [
+      `# ${title || "MATLAB Expert Engineering Project"}`,
+      `Domain: ${category}`,
+      "",
+      "## Short Summary",
+      shortSummary || "—",
+      "",
+      "## Technical Overview",
+      overview || "—",
+      "",
+      "## Engineering Challenges",
+      challenges || engineeringProblem || "—",
+      "",
+      "## Engineered Solution",
+      solution || "—",
+      "",
+      "## Engineering Documentation",
+      engineeringDocumentation || "—",
+      "",
+      matlabCode ? "## MATLAB Script\n```matlab\n" + matlabCode + "\n```" : "",
+    ].join("\n");
+
+    setBusyAction("Saving documentation package to Google Drive...");
+    try {
+      const savedDoc = await uploadFileToDrive(token, {
+        name: `${slug}_documentation.md`,
+        mimeType: "text/markdown",
+        content: docMarkdown,
+      });
+      if (matlabCode.trim()) {
+        await uploadFileToDrive(token, {
+          name: matlabFilename || `${slug}.m`,
+          mimeType: "text/plain",
+          content: matlabCode,
+        });
+      }
+      setBannerSuccess(
+        `Saved "${savedDoc.name}"${
+          matlabCode.trim() ? " and MATLAB script" : ""
+        } to your Google Drive.`
+      );
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        invalidateDriveToken();
+      }
+      setBannerError(
+        err instanceof Error ? err.message : "Failed to save to Google Drive."
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleAiFormat = async () => {
     setBannerError(null);
     setBannerSuccess(null);
@@ -1001,14 +1209,13 @@ export function AdminDashboardPage() {
             authorize direct uploads to Firebase Storage and publishing to
             Firestore.
           </p>
-          <button
-            type="button"
-            onClick={() => void signIn()}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#287BFF] hover:bg-[#1E68E6] rounded-lg transition-colors cursor-pointer"
-          >
-            <LogIn className="w-4 h-4" />
-            Sign In with Google
-          </button>
+          <div className="flex justify-center">
+            <GoogleSignInButton
+              onClick={() => void signIn()}
+              className="w-full"
+              label="Sign in with Google"
+            />
+          </div>
           <button
             type="button"
             onClick={handleLockStudio}
@@ -1077,6 +1284,13 @@ export function AdminDashboardPage() {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/drive"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#0B1728] border border-[#1E3354] text-[#21D4FD] hover:bg-[#11223B]"
+            >
+              <HardDrive className="w-3.5 h-3.5" />
+              Drive Workspace
+            </Link>
             <button
               type="button"
               onClick={resetEditor}
@@ -1164,15 +1378,33 @@ export function AdminDashboardPage() {
           {/* LEFT COLUMN: UPLOADS & RAW CONTENT */}
           <div className="lg:col-span-6 space-y-6">
             <div className="rounded-xl bg-white border border-slate-200 p-6 space-y-5">
-              <div>
-                <h2 className="font-display font-bold text-lg">
-                  1. Upload Engineering Assets &amp; Raw Data
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Assets upload to Firebase Storage (with automatic server fallback)
-                  and link directly to Firestore.
-                </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display font-bold text-lg">
+                    1. Upload Engineering Assets &amp; Raw Data
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Upload from local disk or import directly from Google Drive
+                    (.m, .slx, telemetry, images).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDrivePickerOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#07111F] text-[#21D4FD] hover:bg-[#11223B] transition-colors whitespace-nowrap shrink-0"
+                >
+                  <HardDrive className="w-3.5 h-3.5" />
+                  {drivePickerOpen ? "Hide Google Drive" : "Import from Google Drive"}
+                </button>
               </div>
+
+              {drivePickerOpen && (
+                <GoogleDriveBrowser
+                  mode="picker"
+                  onImportFile={handleImportFromGoogleDrive}
+                  importingFileId={importingDriveFileId}
+                />
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Images & GIFs */}
@@ -1651,6 +1883,15 @@ export function AdminDashboardPage() {
               </div>
 
               <div className="pt-3 border-t border-slate-200 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction)}
+                  onClick={() => void handleSaveDocumentationToDrive()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#0B1728] bg-white hover:bg-slate-50 border border-slate-300 rounded-lg"
+                >
+                  <HardDrive className="w-3.5 h-3.5 text-[#287BFF]" />
+                  Save Docs to Drive
+                </button>
                 <button
                   type="button"
                   disabled={Boolean(busyAction)}
